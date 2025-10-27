@@ -16,22 +16,22 @@ export async function getPosts(options?: {
     limit?: number;
 }): Promise<Post[]> {
   const postsRef = collection(firestore, "posts");
-  const queries = [];
+  const queryConstraints = [];
 
   if (options?.status && options.status !== 'all') {
-    queries.push(where("isVerified", "==", options.status === 'verified'));
+    queryConstraints.push(where("isVerified", "==", options.status === 'verified'));
   }
   if (options?.authorId) {
-    queries.push(where("reporterId", "==", options.authorId));
+    queryConstraints.push(where("reporterId", "==", options.authorId));
   }
   
-  queries.push(orderBy("createdAt", "desc"));
+  queryConstraints.push(orderBy("createdAt", "desc"));
 
   if (options?.limit) {
-      queries.push(limit(options.limit));
+      queryConstraints.push(limit(options.limit));
   }
 
-  const q = query(postsRef, ...queries);
+  const q = query(postsRef, ...queryConstraints);
 
   try {
     const querySnapshot = await getDocs(q);
@@ -47,7 +47,9 @@ export async function getPosts(options?: {
     return posts;
   } catch (error) {
     console.error("Error fetching posts:", error);
-    return [];
+    // Re-throw the error to be caught by the caller, which might be a Next.js page component
+    // This allows Next.js to handle it, e.g., by showing an error page.
+    throw error;
   }
 }
 
@@ -57,6 +59,7 @@ export async function getPosts(options?: {
  * @returns A promise that resolves to the post, or undefined if not found.
  */
 export async function getPostById(id: string): Promise<Post | undefined> {
+  if (!id) return undefined;
   const postRef = doc(firestore, "posts", id);
   try {
     const docSnap = await getDoc(postRef);
@@ -83,6 +86,7 @@ export async function getPostById(id: string): Promise<Post | undefined> {
  * @returns A promise that resolves to the user, or a mock user if not found.
  */
 export async function getUserById(id: string): Promise<User | undefined> {
+    if (!id) return undefined;
     const userRef = doc(firestore, "users", id);
     try {
         const docSnap = await getDoc(userRef);

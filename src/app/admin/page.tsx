@@ -10,13 +10,14 @@ import type { Post } from "@/lib/types";
 
 export default async function AdminPage() {
     const unverifiedPosts: Post[] = await getPosts({ status: 'unverified' });
-    const allUsers = await getUsers();
     const allPosts: Post[] = await getPosts({ status: 'all' });
     const recoveredPosts = allPosts.filter(p => p.status === 'Recovered');
+    // Temporarily removing user fetching to focus on posts
+    // const allUsers = await getUsers();
 
     const stats = [
         { title: "Total Posts", value: allPosts.length, icon: FileText, color: "text-blue-500" },
-        { title: "Total Users", value: allUsers.length, icon: Users, color: "text-green-500" },
+        // { title: "Total Users", value: allUsers.length, icon: Users, color: "text-green-500" },
         { title: "Recovered Items", value: recoveredPosts.length, icon: Briefcase, color: "text-yellow-500" },
         { title: "Pending Approval", value: unverifiedPosts.length, icon: Check, color: "text-red-500" },
     ];
@@ -76,7 +77,7 @@ export default async function AdminPage() {
                                         <span>{post.reporterId}</span>
                                     </div>
                                 </TableCell>
-                                <TableCell>{post.createdAt ? format(post.createdAt, "PPP") : 'N/A'}</TableCell>
+                                <TableCell>{post.createdAt ? format(new Date(post.createdAt as any), "PPP") : 'N/A'}</TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex gap-2 justify-end">
                                         <Button variant="outline" size="sm" className="bg-green-100 text-green-800 hover:bg-green-200">
