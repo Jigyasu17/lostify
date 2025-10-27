@@ -12,12 +12,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
-import { useAuth, useFirestore } from "@/firebase";
+import { useAuth, useFirestore, useUser } from "@/firebase";
 import { GoogleAuthProvider, signInWithPopup, createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
@@ -29,6 +29,7 @@ const GoogleIcon = (props: React.SVGProps<SVGSVGElement>) => (
 export default function SignupPage() {
   const auth = useAuth();
   const firestore = useFirestore();
+  const { user, isUserLoading } = useUser();
   const router = useRouter();
   const { toast } = useToast();
   
@@ -38,6 +39,12 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  useEffect(() => {
+    if (user && !isUserLoading) {
+      router.push("/dashboard");
+    }
+  }, [user, isUserLoading, router]);
+
   const handleGoogleSignUp = async () => {
     setIsGoogleLoading(true);
     const provider = new GoogleAuthProvider();
@@ -45,13 +52,14 @@ export default function SignupPage() {
       const result = await signInWithPopup(auth, provider);
       const user = result.user;
 
-      // Create user document in Firestore
+      // Create user document in Firestore on first sign-in
       await setDoc(doc(firestore, "users", user.uid), {
         name: user.displayName,
         email: user.email,
         role: "user",
-        avatarUrl: user.photoURL
-      });
+        avatarUrl: user.photoURL,
+        createdAt: serverTimestamp()
+      }, { merge: true });
 
       toast({ title: "Account created successfully!" });
       router.push("/dashboard");
@@ -77,7 +85,8 @@ export default function SignupPage() {
       await setDoc(doc(firestore, "users", user.uid), {
         name: name,
         email: email,
-        role: "user"
+        role: "user",
+        createdAt: serverTimestamp()
       });
 
       toast({ title: "Account created successfully!" });
@@ -93,6 +102,13 @@ export default function SignupPage() {
     }
   };
 
+  if (isUserLoading || user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
