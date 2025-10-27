@@ -1,15 +1,30 @@
+'use client';
+
 import Link from "next/link";
 import { LostifyLogo } from "./icons";
 import { Button } from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
-import { Menu, PlusCircle } from "lucide-react";
+import { Menu, PlusCircle, LogOut, User as UserIcon, LogIn } from "lucide-react";
+import { useUser, useAuth } from "@/firebase";
+import { signOut } from "firebase/auth";
+import { useRouter } from "next/navigation";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
 
 export function Header() {
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push("/");
+  };
+
   const navItems = [
     { href: "/", label: "Home" },
     { href: "/dashboard", label: "My Dashboard" },
     { href: "/admin", label: "Admin" },
-    { href: "/#", label: "About" },
   ];
 
   return (
@@ -67,16 +82,47 @@ export function Header() {
         </Sheet>
         
         <div className="flex flex-1 items-center justify-between space-x-2 md:justify-end">
-          <div className="w-full flex-1 md:w-auto md:flex-none">
-            {/* Search can go here if needed in header */}
-          </div>
-          <nav className="flex items-center gap-2">
+          <nav className="flex items-center gap-4">
             <Button asChild>
               <Link href="/posts/new"><PlusCircle className="mr-2 h-4 w-4"/> New Post</Link>
             </Button>
-            <Button variant="ghost" asChild>
-              <Link href="/login">Login</Link>
-            </Button>
+            {isUserLoading ? (
+              <div className="h-10 w-20 animate-pulse rounded-md bg-muted" />
+            ) : user ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                    <Avatar className="h-9 w-9">
+                      <AvatarImage src={user.photoURL ?? ''} alt={user.displayName ?? 'User'} />
+                      <AvatarFallback>{user.displayName?.charAt(0) ?? user.email?.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56" align="end" forceMount>
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-medium leading-none">{user.displayName ?? 'User'}</p>
+                      <p className="text-xs leading-none text-muted-foreground">
+                        {user.email}
+                      </p>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => router.push('/dashboard')}>
+                    <UserIcon className="mr-2 h-4 w-4" />
+                    <span>Dashboard</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Log out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+                <Button variant="ghost" asChild>
+                    <Link href="/login"><LogIn className="mr-2 h-4 w-4" />Login</Link>
+                </Button>
+            )}
           </nav>
         </div>
       </div>
