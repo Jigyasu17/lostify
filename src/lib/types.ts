@@ -1,3 +1,5 @@
+import { type FieldValue } from "firebase/firestore";
+
 export type Category =
   | "Electronics"
   | "Documents"
@@ -16,12 +18,13 @@ export interface Post {
   location: string;
   images: string[];
   reporterId: string;
-  createdAt: Date;
+  createdAt: Date | FieldValue;
+  updatedAt?: Date | FieldValue;
   isVerified: boolean;
 }
 
 export interface User {
-  id: string;
+  id?: string;
   name: string;
   email: string;
   avatarUrl?: string;

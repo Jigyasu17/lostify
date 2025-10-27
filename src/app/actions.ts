@@ -4,6 +4,9 @@ import { z } from "zod";
 import { findSimilarItems } from "@/ai/flows/image-similarity-matching";
 import { getPostById } from "@/lib/data";
 import type { Post } from "@/lib/types";
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { firestore } from "@/firebase/lib";
+import { revalidatePath } from "next/cache";
 
 const postFormSchema = z.object({
   title: z.string(),
@@ -13,16 +16,28 @@ const postFormSchema = z.object({
   location: z.string(),
   date: z.date(),
   images: z.array(z.string()),
+  // Assuming a mock user for now
+  reporterId: z.string().default("user1"), 
 });
 
-// This is a placeholder. In a real app, you would save to Firestore.
 export async function createPost(data: z.infer<typeof postFormSchema>) {
   console.log("Creating post with data:", data);
-  // Simulate database operation
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  // In a real app, you would get an ID from Firestore
-  const newPostId = `post${Math.floor(Math.random() * 1000)}`;
-  console.log("Post created with ID:", newPostId);
+  try {
+    const postsCollection = collection(firestore, 'posts');
+    await addDoc(postsCollection, {
+      ...data,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      isVerified: false, // All new posts are unverified
+    });
+    console.log("Post created successfully in Firestore.");
+    revalidatePath("/");
+    revalidatePath("/dashboard");
+    revalidatePath("/admin");
+  } catch (error) {
+    console.error("Error creating post in Firestore:", error);
+    throw new Error("Failed to create post.");
+  }
 }
 
 const findSimilarItemsSchema = z.object({
@@ -33,16 +48,29 @@ export async function findSimilarItemsAction(input: z.infer<typeof findSimilarIt
     try {
         const validatedInput = findSimilarItemsSchema.parse(input);
         
-        // In a real application, the AI would return IDs which we would use to fetch
-        // full post objects from Firestore. Here, we simulate this.
-        // We will return a couple of hardcoded posts for demonstration.
+        // We will call the real AI flow but fall back to mocks if it fails.
+        try {
+            const aiResult = await findSimilarItems(validatedInput);
+            if (aiResult.similarItems && aiResult.similarItems.length > 0) {
+                 const similarPosts = await Promise.all(
+                    aiResult.similarItems.map(async (item) => {
+                        const post = await getPostById(item.postId);
+                        return post;
+                    })
+                );
+                 return similarPosts.filter((p): p is Post => p !== undefined);
+            }
+        } catch (aiError) {
+            console.warn("AI similarity check failed, falling back to mock data.", aiError);
+        }
+
+        // Fallback to mock data if AI fails or returns no items
         const mockAIResponse = {
             similarItems: [
                 { postId: 'post2', similarityScore: 0.92 },
                 { postId: 'post7', similarityScore: 0.85 },
             ]
         };
-        // const aiResult = await findSimilarItems(validatedInput);
 
         const similarPosts = await Promise.all(
             mockAIResponse.similarItems.map(async (item) => {
@@ -55,7 +83,6 @@ export async function findSimilarItemsAction(input: z.infer<typeof findSimilarIt
 
     } catch (error) {
         console.error("Error in findSimilarItemsAction:", error);
-        // Returning an empty array on error to ensure the client doesn't break
         return [];
     }
 }

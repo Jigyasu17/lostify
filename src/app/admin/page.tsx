@@ -1,17 +1,17 @@
 import { Header } from "@/components/header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getPosts, getUsers } from "@/lib/data";
 import { format } from "date-fns";
 import { Check, X, FileText, Users, Briefcase } from "lucide-react";
+import type { Post } from "@/lib/types";
 
 export default async function AdminPage() {
-    const unverifiedPosts = await getPosts({ status: 'unverified' });
+    const unverifiedPosts: Post[] = await getPosts({ status: 'unverified' });
     const allUsers = await getUsers();
-    const allPosts = await getPosts({ status: 'all' });
+    const allPosts: Post[] = await getPosts({ status: 'all' });
     const recoveredPosts = allPosts.filter(p => p.status === 'Recovered');
 
     const stats = [
@@ -76,7 +76,7 @@ export default async function AdminPage() {
                                         <span>{post.reporterId}</span>
                                     </div>
                                 </TableCell>
-                                <TableCell>{format(post.createdAt, "PPP")}</TableCell>
+                                <TableCell>{post.createdAt ? format(post.createdAt, "PPP") : 'N/A'}</TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex gap-2 justify-end">
                                         <Button variant="outline" size="sm" className="bg-green-100 text-green-800 hover:bg-green-200">
