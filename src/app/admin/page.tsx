@@ -9,15 +9,14 @@ import { Check, X, FileText, Users, Briefcase } from "lucide-react";
 import type { Post } from "@/lib/types";
 
 export default async function AdminPage() {
-    const unverifiedPosts: Post[] = await getPosts({ status: 'unverified' });
-    const allPosts: Post[] = await getPosts({ status: 'all' });
+    const allPosts: Post[] = await getPosts();
+    const unverifiedPosts = allPosts.filter(p => !p.isVerified);
     const recoveredPosts = allPosts.filter(p => p.status === 'Recovered');
-    // Temporarily removing user fetching to focus on posts
-    // const allUsers = await getUsers();
+    const allUsers = await getUsers();
 
     const stats = [
         { title: "Total Posts", value: allPosts.length, icon: FileText, color: "text-blue-500" },
-        // { title: "Total Users", value: allUsers.length, icon: Users, color: "text-green-500" },
+        { title: "Total Users", value: allUsers.length, icon: Users, color: "text-green-500" },
         { title: "Recovered Items", value: recoveredPosts.length, icon: Briefcase, color: "text-yellow-500" },
         { title: "Pending Approval", value: unverifiedPosts.length, icon: Check, color: "text-red-500" },
     ];

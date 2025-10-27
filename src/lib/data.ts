@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, collectionGroup } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where, orderBy, limit } from "firebase/firestore";
 import { firestore } from "@/firebase/lib";
 import type { Post, User } from "./types";
 
@@ -11,16 +11,12 @@ import type { Post, User } from "./types";
  * @returns A promise that resolves to an array of posts.
  */
 export async function getPosts(options?: { 
-    status?: "verified" | "unverified" | "all",
     authorId?: string;
     limit?: number;
 }): Promise<Post[]> {
   const postsRef = collection(firestore, "posts");
   const queryConstraints = [];
 
-  if (options?.status && options.status !== 'all') {
-    queryConstraints.push(where("isVerified", "==", options.status === 'verified'));
-  }
   if (options?.authorId) {
     queryConstraints.push(where("reporterId", "==", options.authorId));
   }
@@ -37,18 +33,20 @@ export async function getPosts(options?: {
     const querySnapshot = await getDocs(q);
     const posts: Post[] = querySnapshot.docs.map(doc => {
       const data = doc.data();
+      // Ensure createdAt and updatedAt are converted to Date objects
+      const createdAt = data.createdAt?.toDate ? data.createdAt.toDate() : new Date();
+      const updatedAt = data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date();
+      
       return {
         id: doc.id,
         ...data,
-        createdAt: data.createdAt.toDate(),
-        updatedAt: data.updatedAt ? data.updatedAt.toDate() : undefined,
+        createdAt,
+        updatedAt,
       } as Post;
     });
     return posts;
   } catch (error) {
     console.error("Error fetching posts:", error);
-    // Re-throw the error to be caught by the caller, which might be a Next.js page component
-    // This allows Next.js to handle it, e.g., by showing an error page.
     throw error;
   }
 }
@@ -65,11 +63,13 @@ export async function getPostById(id: string): Promise<Post | undefined> {
     const docSnap = await getDoc(postRef);
     if (docSnap.exists()) {
       const data = docSnap.data();
+      const createdAt = data.createdAt?.toDate ? data.createdAt.toDate() : new Date();
+      const updatedAt = data.updatedAt?.toDate ? data.updatedAt.toDate() : new Date();
       return {
         id: docSnap.id,
         ...data,
-        createdAt: data.createdAt.toDate(),
-        updatedAt: data.updatedAt ? data.updatedAt.toDate() : undefined,
+        createdAt,
+        updatedAt,
       } as Post;
     }
     return undefined;
