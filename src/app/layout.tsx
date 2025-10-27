@@ -33,6 +33,7 @@ export default function RootLayout({
           ptSans.variable,
           sourceCodePro.variable
         )}
+        suppressHydrationWarning={true}
       >
         {children}
         <Toaster />
