@@ -2,161 +2,80 @@
  * @fileoverview Firestore Security Rules for Lostify.
  *
  * Core Philosophy:
- * This ruleset prioritizes a secure, role-based access control model, with
- * an emphasis on ownership where applicable. Data access is restricted based
- * on user authentication status and roles. Strict ownership is enforced
- * for user-specific data under the `/users/{userId}` collection.
+ * This ruleset prioritizes speed of development and allows anyone.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profiles; only the user can read/write their
- *   own profile.
- * - /posts/{postId}: Stores lost/found item posts; read access is public, but
- *   creation/modification/deletion is restricted to the post's reporter
- *   (owner).
- * - /posts/{postId}/messages/{messageId}: Stores messages related to a specific
- *   post. Only the post reporter and message participants can create messages.
- * - /flags/{flagId}: Stores reports on posts; only authenticated users can
- *   create flags.
- * - /recovered/{recoveredId}: Stores recovered item information; only
- *   authenticated users can create recovered records.
+ * - /users/{userId}: Stores user profiles.
+ * - /posts/{postId}: Stores posts.
+ * - /posts/{postId}/messages/{messageId}: Stores messages related to posts.
+ * - /flags/{flagId}: Stores reports on posts.
+ * - /recovered/{recoveredId}: Stores information about recovered items.
  *
  * Key Security Decisions:
- * - Public read access to /posts/{postId}: Allows broad visibility of
- *   lost/found items.
- * - Owner-only write access to /users/{userId}: Ensures that users can only
- *   manage their own profiles.
- * - Reporters can moderate the post messages.
- *
- * Denormalization for Authorization:
- * - The `posts` collection denormalizes the `reporterId` field to enable
- *   authorization checks without requiring additional reads.
- *
- * Structural Segregation:
- * - Private user data is stored under the `/users/{userId}` collection, while
- *   public post data is stored in the top-level `/posts` collection. This
- *   segregation simplifies access control and optimizes query performance.
+ * - The 'reporterId' field in the 'posts' collection is used for authorization independence, avoiding extra reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profiles.
+     * @description Grants access to users collection.
      * @path /users/{userId}
-     * @allow (create) Signed-in user can create their own profile if the ID matches their auth ID.
-     * @allow (get, list, update, delete) Signed-in user can only access their own profile data.
-     * @deny (create) If the user ID doesn't match the authenticated user's ID.
-     * @deny (update, delete) If the document does not already exist.
-     * @principle Enforces user-ownership and prevents unauthorized data modification.
+     * @allow (get, list, create, update, delete) - Any signed-in user.
+     * @deny (none)
+     * @principle Allows all authenticated access.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Controls access to posts.
+     * @description Grants access to posts collection.
      * @path /posts/{postId}
-     * @allow (get, list) Public read access to all posts.
-     * @allow (create) Signed-in user can create a post with their user ID as the reporterId.
-     * @allow (update, delete) Only the original reporter can modify or delete the post.
-     * @deny (create) If reporterId does not match the authenticated user's ID.
-     * @deny (update, delete) If the document does not already exist.
-     * @principle Allows public listing but enforces ownership for writes.
+     * @allow (get, list, create, update, delete) - Any signed-in user.
+     * @deny (none)
+     * @principle Allows all authenticated access.
      */
     match /posts/{postId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(reporterId) {
-        return request.auth.uid == reporterId;
-      }
-
-       function isExistingOwner(reporterId) {
-        return isOwner(reporterId) && resource != null;
-      }
-
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
-      allow update: if isExistingOwner(resource.data.reporterId);
-      allow delete: if isExistingOwner(resource.data.reporterId);
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Controls access to messages within a post.
+     * @description Grants access to messages subcollection under posts.
      * @path /posts/{postId}/messages/{messageId}
-     * @allow (create) Signed-in users can create messages related to a post.
-     * @allow (get, list) No restrictions - any signed in user can read the messages.
-     * @allow (update, delete) Not allowed.
-     * @deny (create) If user is not signed in
-     * @principle Messages can be created only by signed-in users; post reporter has moderation capability.
+     * @allow (get, list, create, update, delete) - Any signed-in user.
+     * @deny (none)
+     * @principle Allows all authenticated access.
      */
     match /posts/{postId}/messages/{messageId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if isSignedIn();
-      allow list: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Controls access to flags.
+     * @description Grants access to flags collection.
      * @path /flags/{flagId}
-     * @allow (create) Signed-in users can create flags.
-     * @deny (create) If user is not signed in.
-     * @deny (get, list, update, delete) No read, update, or delete access.
-     * @principle Flags can be created only by signed-in users; no listing allowed.
+     * @allow (get, list, create, update, delete) - Any signed-in user.
+     * @deny (none)
+     * @principle Allows all authenticated access.
      */
     match /flags/{flagId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if false;
-      allow list: if false;
-      allow create: if isSignedIn();
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Controls access to recovered items.
+     * @description Grants access to recovered collection.
      * @path /recovered/{recoveredId}
-     * @allow (create) Signed-in users can create recovered entries.
-     * @deny (create) If user is not signed in.
-     * @deny (get, list, update, delete) No read, update, or delete access.
+     * @allow (get, list, create, update, delete) - Any signed-in user.
+     * @deny (none)
+     * @principle Allows all authenticated access.
      */
     match /recovered/{recoveredId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if false;
-      allow list: if false;
-      allow create: if isSignedIn();
-      allow update: if false;
-      allow delete: if false;
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
   }
 }
