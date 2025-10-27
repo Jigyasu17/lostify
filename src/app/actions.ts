@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 import { findSimilarItems } from "@/ai/flows/image-similarity-matching";
-import { getPostById } from "./lib/data";
-import type { Post } from "./lib/types";
+import { getPostById } from "@/lib/data";
+import type { Post } from "@/lib/types";
 
 const postFormSchema = z.object({
   title: z.string(),
