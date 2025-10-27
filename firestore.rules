@@ -1,0 +1,150 @@
+/**
+ * @fileoverview Firestore Security Rules for Lostify.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a combination of user-ownership and public-read/owner-write patterns.
+ * User profiles are strictly owned by the respective user. Posts are publicly readable but only
+ * editable/deletable by their creators.  Messages are secured under their parent post and
+ * follow an owner-only security model for simplicity. The recovered collection follows a similar
+ * security model to the posts collection.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profiles, accessible only by the owning user.
+ * - /posts/{postId}: Stores posts, publicly readable but writable only by the post creator.
+ * - /posts/{postId}/messages/{messageId}: Stores messages for a given post, accessible only by the message owner.
+ * - /flags/{flagId}: Stores flags and reports, accessible only by the flag owner.
+ * - /recovered/{recoveredId}: Stores recovered items, only editable by the post owner.
+ *
+ * Key Security Decisions:
+ * - Users cannot list all users.
+ * - Read-only collections are explicitly marked with `allow get, list: if true;`.
+ * - For ambiguous relationships, the default is to deny access.
+ * - All write operations are protected by authorization checks.
+ *
+ * Denormalization for Authorization:
+ * - The `Post` entity includes a `reporterId` field to directly enforce ownership without requiring additional `get()` calls.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profiles.
+     * @path /users/{userId}
+     * @allow (read, write) if the requesting user's UID matches the userId.
+     * @deny (read, write) if the requesting user's UID does not match the userId.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      // Users collection: owner-only access.
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) && (request.resource.data.id == resource.data.id);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to posts.
+     * @path /posts/{postId}
+     * @allow (read) to anyone.
+     * @allow (create) only if the request contains the correct reporterId and the user is signed in.
+     * @allow (update, delete) only if the user is signed in and is the owner.
+     * @deny (create, update, delete) if the user is not the owner.
+     * @principle Allows public read access but restricts write access to the owner.
+     */
+    match /posts/{postId} {
+      // Posts collection: public read, owner-only write.
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && (request.resource.data.reporterId == request.auth.uid);
+      allow update: if isExistingOwner(resource.data.reporterId);
+      allow delete: if isExistingOwner(resource.data.reporterId);
+    }
+
+    /**
+     * @description Controls access to messages within a post.
+     * @path /posts/{postId}/messages/{messageId}
+     * @allow (read, write) to the owner of the message.
+     * @deny (read, write) to anyone who is not the owner of the message.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /posts/{postId}/messages/{messageId} {
+      // Messages subcollection: owner-only access.
+      allow get: if isMessageOwner(request.auth.uid, resource.data.fromId, resource.data.toId);
+      allow list: if isMessageOwner(request.auth.uid, resource.data.fromId, resource.data.toId);
+      allow create: if isSignedIn() && (request.resource.data.fromId == request.auth.uid);
+      allow update: if isExistingMessageOwner(request.auth.uid, resource.data.fromId, resource.data.toId);
+      allow delete: if isExistingMessageOwner(request.auth.uid, resource.data.fromId, resource.data.toId);
+    }
+
+    /**
+     * @description Controls access to flags.
+     * @path /flags/{flagId}
+     * @allow (read, write) to the owner of the flag.
+     * @deny (read, write) to anyone who is not the owner of the flag.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /flags/{flagId} {
+      // Flags collection: owner-only access.
+      allow get: if isFlagOwner(resource.data.reporterId);
+      allow list: if false;
+      allow create: if isSignedIn() && (request.resource.data.reporterId == request.auth.uid);
+      allow update: if isExistingFlagOwner(resource.data.reporterId);
+      allow delete: if isExistingFlagOwner(resource.data.reporterId);
+    }
+
+    /**
+     * @description Controls access to recovered items.
+     * @path /recovered/{recoveredId}
+     * @allow (read) to anyone.
+     * @allow (create) only if the post exists and the user is the reporter
+     * @allow (update, delete) only if the user is signed in and is the owner of the original post.
+     * @deny (create, update, delete) if the user is not the owner of the original post.
+     * @principle Allows public read access but restricts write access to the owner.
+     */
+    match /recovered/{recoveredId} {
+      // Recovered collection: public read, post owner-only write.
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn() && isPostOwner(request.resource.data.postId, request.auth.uid);
+      allow update: if isSignedIn() && isPostOwner(resource.data.postId, request.auth.uid);
+      allow delete: if isSignedIn() && isPostOwner(resource.data.postId, request.auth.uid);
+    }
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    function isPostOwner(postId, userId) {
+          return exists(/databases/$(database)/documents/posts/$(postId))
+           && get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == userId;
+    }
+
+    function isMessageOwner(userId, fromId, toId) {
+        return isSignedIn() && (userId == fromId || userId == toId);
+    }
+
+    function isExistingMessageOwner(userId, fromId, toId) {
+        return isMessageOwner(userId, fromId, toId) && resource != null;
+    }
+
+     function isFlagOwner(reporterId) {
+      return isSignedIn() && request.auth.uid == reporterId;
+    }
+
+    function isExistingFlagOwner(reporterId) {
+      return isFlagOwner(reporterId) && resource != null;
+    }
+  }
+}

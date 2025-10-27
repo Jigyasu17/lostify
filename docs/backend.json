@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Lostify system.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The user's full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "The user's role within the system (e.g., 'user', 'admin')."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the user account was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "role",
+        "createdAt"
+      ]
+    },
+    "Post": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Post",
+      "type": "object",
+      "description": "Represents a lost or found item post.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Post entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the post."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the lost or found item."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the item (e.g., 'Electronics', 'Documents')."
+        },
+        "status": {
+          "type": "string",
+          "description": "The status of the item ('Lost' or 'Found')."
+        },
+        "location": {
+          "type": "string",
+          "description": "The last known location of the item."
+        },
+        "images": {
+          "type": "array",
+          "description": "Array of URLs pointing to images of the item.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reporterId": {
+          "type": "string",
+          "description": "Reference to User. (Relationship: User 1:N Post)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp indicating when the post was created.",
+          "format": "date-time"
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Indicates whether the post has been verified by an administrator."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "category",
+        "status",
+        "location",
+        "images",
+        "reporterId",
+        "createdAt",
+        "isVerified"
+      ]
+    },
+    "Message": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Message",
+      "type": "object",
+      "description": "Represents a message sent between users regarding a post.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Message entity."
+        },
+        "postId": {
+          "type": "string",
+          "description": "Reference to Post. (Relationship: Post 1:N Message)"
+        },
+        "fromId": {
+          "type": "string",
+          "description": "Reference to User who sent the message. (Relationship: User 1:N Message)"
+        },
+        "toId": {
+          "type": "string",
+          "description": "Reference to User who received the message. (Relationship: User 1:N Message)"
+        },
+        "subject": {
+          "type": "string",
+          "description": "The subject of the message."
+        },
+        "body": {
+          "type": "string",
+          "description": "The content of the message."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp indicating when the message was sent.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "postId",
+        "fromId",
+        "toId",
+        "subject",
+        "body",
+        "timestamp"
+      ]
+    },
+    "Flag": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Flag",
+      "type": "object",
+      "description": "Represents a flag or report on a post.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Flag entity."
+        },
+        "postId": {
+          "type": "string",
+          "description": "Reference to Post. (Relationship: Post 1:N Flag)"
+        },
+        "reporterId": {
+          "type": "string",
+          "description": "Reference to User who reported the post. (Relationship: User 1:N Flag)"
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason for flagging the post."
+        }
+      },
+      "required": [
+        "id",
+        "postId",
+        "reporterId",
+        "reason"
+      ]
+    },
+    "Recovered": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Recovered",
+      "type": "object",
+      "description": "Represents a recovered item.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Recovered entity."
+        },
+        "postId": {
+          "type": "string",
+          "description": "Reference to Post. (Relationship: Post 1:N Recovered)"
+        },
+        "dateRecovered": {
+          "type": "string",
+          "description": "The date when the item was recovered.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "postId",
+        "dateRecovered"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Uses path-based ownership for user-specific data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/posts/{postId}",
+        "definition": {
+          "entityName": "Post",
+          "schema": {
+            "$ref": "#/backend/entities/Post"
+          },
+          "description": "Stores all posts. Includes denormalized 'reporterId' for authorization independence.",
+          "params": [
+            {
+              "name": "postId",
+              "description": "The unique identifier for the post."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/posts/{postId}/messages/{messageId}",
+        "definition": {
+          "entityName": "Message",
+          "schema": {
+            "$ref": "#/backend/entities/Message"
+          },
+          "description": "Stores messages related to a specific post.  Located as a subcollection for easy access and management.",
+          "params": [
+            {
+              "name": "postId",
+              "description": "The unique identifier for the parent post."
+            },
+            {
+              "name": "messageId",
+              "description": "The unique identifier for the message."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/flags/{flagId}",
+        "definition": {
+          "entityName": "Flag",
+          "schema": {
+            "$ref": "#/backend/entities/Flag"
+          },
+          "description": "Stores reports on posts.",
+          "params": [
+            {
+              "name": "flagId",
+              "description": "The unique identifier for the flag."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/recovered/{recoveredId}",
+        "definition": {
+          "entityName": "Recovered",
+          "schema": {
+            "$ref": "#/backend/entities/Recovered"
+          },
+          "description": "Stores information about recovered items, linking back to the original post.",
+          "params": [
+            {
+              "name": "recoveredId",
+              "description": "The unique identifier for the recovered item."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure security, scalability, and ease of debugging, following the principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). Authorization Independence is achieved through denormalization. For example, the `posts` collection includes the `reporterId` field to avoid needing to fetch user data to determine ownership. \n\nThe `/users/{userId}` collection stores user profiles and acts as the root for user-owned data. The `/posts` collection stores all posts, accessible for searching and filtering. The `/posts/{postId}/messages` subcollection stores messages related to each post. The `/flags` collection stores reports on posts and the `/recovered` collection tracks recovered items, linking back to the original post. This structure supports QAPs by segregating data with different access requirements into distinct collections and subcollections.\n\nRole-based access control is implemented using the `role` field in the `/users/{userId}` collection. Security rules can then enforce role-based restrictions on data modification and access. Path-based ownership (`/users/{userId}/...`) is utilized to manage user-owned resources, while the `posts` collection is designed for broader, filtered access with appropriate security constraints."
+  }
+}
