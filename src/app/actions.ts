@@ -7,6 +7,8 @@ import type { Post } from "@/lib/types";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { firestore } from "@/firebase/lib";
 import { revalidatePath } from "next/cache";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 const postFormSchema = z.object({
   title: z.string(),
@@ -22,22 +24,32 @@ const postFormSchema = z.object({
 
 export async function createPost(data: z.infer<typeof postFormSchema>) {
   console.log("Creating post with data:", data);
-  try {
-    const postsCollection = collection(firestore, 'posts');
-    await addDoc(postsCollection, {
+  const postsCollection = collection(firestore, 'posts');
+  const postData = {
       ...data,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
       isVerified: false, // All new posts are unverified
-    });
-    console.log("Post created successfully in Firestore.");
-    revalidatePath("/");
-    revalidatePath("/dashboard");
-    revalidatePath("/admin");
-  } catch (error) {
+  };
+
+  addDoc(postsCollection, postData).catch((error) => {
     console.error("Error creating post in Firestore:", error);
-    throw new Error("Failed to create post.");
-  }
+    const permissionError = new FirestorePermissionError({
+      path: postsCollection.path,
+      operation: 'create',
+      requestResourceData: postData,
+    });
+    errorEmitter.emit('permission-error', permissionError);
+    // We are not re-throwing here as this is a 'use server' action,
+    // and we want the global listener on the client to handle it.
+    // For client-side feedback, you might need a different mechanism
+    // if you're not relying on the listener (e.g., returning an error state).
+  });
+
+  // Revalidation happens optimistically
+  revalidatePath("/");
+  revalidatePath("/dashboard");
+  revalidatePath("/admin");
 }
 
 const findSimilarItemsSchema = z.object({
