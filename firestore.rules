@@ -1,140 +1,125 @@
 /**
  * @fileoverview Firestore Security Rules for Lostify.
  *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles and a public-read, owner-write model for posts.
- * It leverages denormalization to avoid complex queries and ensures authorization independence.
+ * Core Philosophy: This ruleset prioritizes a secure, user-centric data model. It enforces strict
+ * ownership for user profiles and allows public read access to posts while restricting write access
+ * to the original poster. It leverages denormalization (reporterId on Post) for authorization
+ * independence and to minimize the need for complex queries in security rules.
  *
  * Data Structure:
- * - /users/{userId}: Stores user profiles. Only the authenticated user can read/write their own profile.
- * - /posts/{postId}: Stores all posts. Publicly readable, but only the post creator can modify or delete.
- * - /posts/{postId}/messages/{messageId}: Stores messages related to a specific post.
- * - /flags/{flagId}: Stores reports on posts.
- * - /recovered/{recoveredId}: Stores information about recovered items.
+ * - /users/{userId}: Stores individual user profiles. Access is restricted to the owning user.
+ * - /posts/{postId}: Stores all posts. Read access is public, but write access is limited to the
+ *   post's reporter (creator). The reporterId field is denormalized for efficient authorization.
+ * - /posts/{postId}/messages/{messageId}: Stores messages related to a specific post. Only the post
+ *   reporter and the message recipient can read or write messages in this subcollection.
+ * - /flags/{flagId}: Stores reports on posts. Anyone can create a flag.
+ * - /recovered/{recoveredId}: Stores information about recovered items. Anyone can create a recovered item.
  *
  * Key Security Decisions:
- * - Users cannot list all user profiles (to protect privacy).
- * - Posts are publicly readable, enabling easy search and discovery.
- * - The 'reporterId' field is denormalized in the `/posts` collection to avoid needing to fetch user data to determine ownership.
+ * - User listing is explicitly denied to protect user privacy.
+ * - The 'posts' collection implements a "Public Read, Owner-Only Writes" pattern, which requires
+ *   the `reporterId` field to be present and correctly managed on post creation and updates.
+ * - Data validation is kept minimal to allow for rapid prototyping, focusing on relational
+ *   integrity and ownership checks.
  *
  * Denormalization for Authorization:
- * - The `posts` collection includes the `reporterId` field to avoid needing to fetch user data to determine ownership.
+ * - The `Post` entity includes a `reporterId` field. This allows rules to quickly verify the
+ *   creator of a post without needing to perform additional reads.
+ *
+ * Structural Segregation:
+ * - Public "posts" are stored in a top-level collection with ownership fields.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Protects user profiles. Only the authenticated user can read/write their own profile.
+     * @description Defines the basic authentication function.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the request is made by the owner.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the request is made by the existing owner.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * @description Enforces document ownership for writes.
      * @path /users/{userId}
-     * @allow (create) - User with UID 'user123' can create their profile if request.auth.uid == 'user123'.
-     * @allow (get) - User with UID 'user123' can read their profile if request.auth.uid == 'user123'.
-     * @allow (update) - User with UID 'user123' can update their profile if request.auth.uid == 'user123'.
-     * @allow (delete) - User with UID 'user123' can delete their profile if request.auth.uid == 'user123'.
-     * @deny (create) - User with UID 'user456' cannot create a profile for 'user123'.
-     * @principle Enforces document ownership for writes.
+     * @allow (create) User L39crvPDR5g8JkPUx7ib2P9BsuF2 can create their own profile.
+     * @deny (create) User L39crvPDR5g8JkPUx7ib2P9BsuF2 cannot create a profile for another user L39crvPDR5g8JkPUx7ib2P9BsuF3.
+     * @principle Enforces strict user-ownership for user profiles.
      */
     match /users/{userId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if isSignedIn() && isOwner(userId);
+      allow get: if isOwner(userId);
+      allow list: if false; // User listing is disabled for privacy.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
     }
 
     /**
-     * @description Controls access to posts. Posts are publicly readable, but only the owner can modify or delete them.
+     * @description Manages access to posts. Anyone can read, but only the reporter can modify.
      * @path /posts/{postId}
-     * @allow (get) - Any user can read any post.
-     * @allow (create) - User with UID 'user123' can create a post with reporterId 'user123'.
-     * @allow (update) - User with UID 'user123' can update a post if they are the original reporter.
-     * @allow (delete) - User with UID 'user123' can delete a post if they are the original reporter.
-     * @deny (create) - User with UID 'user456' cannot create a post with reporterId 'user123'.
-     * @principle Enforces owner-only writes for posts.
+     * @allow (get, list) Any user can read or list posts.
+     * @allow (create) User L39crvPDR5g8JkPUx7ib2P9BsuF2 can create a post with reporterId matching their UID.
+     * @deny (create) User L39crvPDR5g8JkPUx7ib2P9BsuF2 cannot create a post with reporterId of another user.
+     * @deny (update, delete) User L39crvPDR5g8JkPUx7ib2P9BsuF3 cannot update or delete a post created by L39crvPDR5g8JkPUx7ib2P9BsuF2.
+     * @principle Implements "Public Read, Owner-Only Writes" pattern.
      */
     match /posts/{postId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if true;
-      allow list: if true;
+      allow get, list: if true;
       allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
-      allow update: if isSignedIn() && request.resource.data.reporterId == resource.data.reporterId;
-      allow delete: if isSignedIn() && request.resource.data.reporterId == resource.data.reporterId;
+      allow update: if isSignedIn() && isExistingOwner(resource.data.reporterId) && request.resource.data.reporterId == resource.data.reporterId;
+      allow delete: if isSignedIn() && isExistingOwner(resource.data.reporterId);
     }
 
     /**
-     * @description Manages messages within a post. Only the post owner can create a message.
+     * @description Manages messages within a post. The post reporter and the message recipient can read and write.
      * @path /posts/{postId}/messages/{messageId}
-     * @allow (create) - User with UID 'user123' can create a message if they are the reporter of the post.
-     * @allow (get) - Any user can get any message.
-     * @allow (list) - Any user can list messages.
-     * @allow (update) - Only the post owner can update a message.
-     * @allow (delete) - Only the post owner can delete a message.
-     * @deny (create) - User with UID 'user456' cannot create a message for a post they don't own.
-     * @principle Enforces that only the post owner can create, update, or delete messages.
+     * @allow (create) User L39crvPDR5g8JkPUx7ib2P9BsuF2 can create a message in a post.
+     * @allow (get, list) Only the post reporter or the message recipient can read messages.
+     * @deny (update, delete) Users who are neither the post reporter nor the message recipient cannot modify messages.
      */
     match /posts/{postId}/messages/{messageId} {
-       function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if true;
-      allow list: if true;
-      allow create: if isSignedIn() && get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == request.auth.uid;
-      allow update: if isSignedIn() && get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == request.auth.uid;
-      allow delete: if isSignedIn() && get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == request.auth.uid;
-    }
-
-     /**
-     * @description Controls access to flags.
-     * @path /flags/{flagId}
-     * @allow (create) - Any signed-in user can create a flag.
-     * @allow (get) - Any user can get any flag.
-     * @allow (list) - Any user can list flags.
-     * @allow (update) - No one can update a flag.
-     * @allow (delete) - No one can delete a flag.
-     * @principle Allows any signed-in user to create a flag, but no one can update or delete.
-     */
-    match /flags/{flagId} {
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if true;
-      allow list: if true;
+      allow get, list: if isSignedIn() && (get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == request.auth.uid || request.auth.uid == resource.data.toId || request.auth.uid == resource.data.fromId);
       allow create: if isSignedIn();
-      allow update: if false;
-      allow delete: if false;
+      allow update: if isSignedIn() && (get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == request.auth.uid || request.auth.uid == resource.data.toId || request.auth.uid == resource.data.fromId) && resource != null;
+      allow delete: if isSignedIn() && (get(/databases/$(database)/documents/posts/$(postId)).data.reporterId == request.auth.uid || request.auth.uid == resource.data.toId || request.auth.uid == resource.data.fromId) && resource != null;
     }
 
     /**
-     * @description Controls access to recovered items.
+     * @description Manages flags on posts. Anyone can create a flag.
+     * @path /flags/{flagId}
+     * @allow (create) Any signed-in user can create a flag.
+     * @deny (get, list, update, delete) No one can list, get, update, or delete flags.
+     */
+    match /flags/{flagId} {
+      allow get, list: if false;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    /**
+     * @description Manages recovered items, linking back to the original post.
      * @path /recovered/{recoveredId}
-     * @allow (create) - Any signed-in user can create a recovered item.
-     * @allow (get) - Any user can get any recovered item.
-     * @allow (list) - Any user can list recovered items.
-     * @allow (update) - No one can update a recovered item.
-     * @allow (delete) - No one can delete a recovered item.
+     * @allow (create) Any signed-in user can create a recovered item record.
      */
     match /recovered/{recoveredId} {
-       function isSignedIn() {
-        return request.auth != null;
-      }
-      allow get: if true;
-      allow list: if true;
+      allow get, list: if false;
       allow create: if isSignedIn();
-      allow update: if false;
-      allow delete: if false;
+      allow update, delete: if false;
     }
   }
 }
