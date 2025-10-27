@@ -1,3 +1,52 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "1",
+      "description": "A set of keys on a wooden table.",
+      "imageUrl": "https://images.unsplash.com/photo-1670234196024-7437f887bf3a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxrZXlzJTIwdGFibGV8ZW58MHx8fHwxNzYxNTY1MTg4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "keys table"
+    },
+    {
+      "id": "2",
+      "description": "A brown leather wallet.",
+      "imageUrl": "https://images.unsplash.com/photo-1628483211662-9bcc692c46dc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxsZWF0aGVyJTIwd2FsbGV0fGVufDB8fHx8MTc2MTQ5ODIxMHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "leather wallet"
+    },
+    {
+      "id": "3",
+      "description": "A black smartphone with a cracked screen.",
+      "imageUrl": "https://images.unsplash.com/photo-1700825238309-2f3f7b50292b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxzbWFydHBob25lJTIwY3JhY2tlZHxlbnwwfHx8fDE3NjE1NjUxODd8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "smartphone cracked"
+    },
+    {
+      "id": "4",
+      "description": "A blue backpack sitting on a bench.",
+      "imageUrl": "https://images.unsplash.com/photo-1550231726-d0253236ad2c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxibHVlJTIwYmFja3BhY2t8ZW58MHx8fHwxNzYxNTY1MTg3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "blue backpack"
+    },
+    {
+      "id": "5",
+      "description": "A pair of sunglasses on a beach towel.",
+      "imageUrl": "https://images.unsplash.com/photo-1645292157399-b5e83c815d0f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxzdW5nbGFzc2VzJTIwYmVhY2h8ZW58MHx8fHwxNzYxNTY1MTg3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "sunglasses beach"
+    },
+    {
+      "id": "6",
+      "description": "A red umbrella.",
+      "imageUrl": "https://images.unsplash.com/photo-1516368694098-47836cebec97?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxyZWQlMjB1bWJyZWxsYXxlbnwwfHx8fDE3NjE1NDI3MjJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "red umbrella"
+    },
+    {
+      "id": "7",
+      "description": "A silver laptop on a desk.",
+      "imageUrl": "https://images.unsplash.com/photo-1727132526959-c13b1f65c597?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxzaWx2ZXIlMjBsYXB0b3B8ZW58MHx8fHwxNzYxNTA3NjkzfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "silver laptop"
+    },
+    {
+      "id": "8",
+      "description": "A passport and boarding pass.",
+      "imageUrl": "https://images.unsplash.com/photo-1639034741369-1e0c771adaeb?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxwYXNzcG9ydCUyMGRvY3VtZW50fGVufDB8fHx8MTc2MTU2NTE4N3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "passport document"
+    }
+  ]
 }
