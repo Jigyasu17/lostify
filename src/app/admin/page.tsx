@@ -1,81 +1,25 @@
-'use client';
 
-import { useMemo } from 'react';
 import { Header } from "@/components/header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
-import { collection, query, where, orderBy } from "firebase/firestore";
+import { getPosts, getUsers } from "@/lib/data";
 import { format } from "date-fns";
 import { Check, X, FileText, Users, Briefcase, Loader2, ShieldAlert } from "lucide-react";
 import type { Post, User } from "@/lib/types";
-import Link from 'next/link';
 
-export default function AdminPage() {
-    const firestore = useFirestore();
-    const { user, isUserLoading } = useUser();
+async function getAdminData() {
+    const allPosts = await getPosts();
+    const allUsers = await getUsers();
+    const unverifiedPosts = allPosts.filter(p => !p.isVerified);
+    const recoveredPosts = allPosts.filter(p => p.status === 'Recovered');
+    return { allPosts, allUsers, unverifiedPosts, recoveredPosts };
+}
 
-    // Only construct queries if the user is logged in
-    const postsQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return query(collection(firestore, 'posts'), where('isVerified', '==', false), orderBy('createdAt', 'desc'));
-    }, [firestore, user]);
-
-    const usersQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return collection(firestore, 'users');
-    }, [firestore, user]);
-
-    const { data: unverifiedPosts, isLoading: isLoadingPosts } = useCollection<Post>(postsQuery);
-    const { data: allUsers, isLoading: isLoadingUsers } = useCollection<User>(usersQuery);
+export default async function AdminPage() {
+    const { allPosts, allUsers, unverifiedPosts, recoveredPosts } = await getAdminData();
     
-    const allPostsQuery = useMemoFirebase(() => {
-        if (!firestore || !user) return null;
-        return collection(firestore, 'posts');
-    }, [firestore, user]);
-
-    const { data: allPosts, isLoading: isLoadingAllPosts } = useCollection<Post>(allPostsQuery);
-    const recoveredPosts = useMemo(() => allPosts?.filter(p => p.status === 'Recovered') || [], [allPosts]);
-
-    if (isUserLoading) {
-        return (
-            <div className="flex min-h-screen w-full flex-col">
-                <Header />
-                <div className="flex flex-1 items-center justify-center">
-                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                </div>
-            </div>
-        )
-    }
-
-    if (!user) {
-        return (
-            <div className="flex min-h-screen w-full flex-col">
-                <Header />
-                <main className="flex-1 py-12 md:py-16">
-                    <div className="container mx-auto px-4 md:px-6">
-                        <Card className="max-w-xl mx-auto">
-                            <CardHeader className="text-center">
-                                <ShieldAlert className="mx-auto h-12 w-12 text-destructive" />
-                                <CardTitle className="mt-4 text-2xl font-headline">Access Denied</CardTitle>
-                                <CardDescription>You must be logged in to view the admin panel.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="text-center">
-                                <Button asChild>
-                                    <Link href="/login">Log In</Link>
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    </div>
-                </main>
-            </div>
-        )
-    }
-
-    const isLoading = isLoadingPosts || isLoadingUsers || isLoadingAllPosts;
-
     const stats = [
         { title: "Total Posts", value: allPosts?.length ?? '...', icon: FileText, color: "text-blue-500" },
         { title: "Total Users", value: allUsers?.length ?? '...', icon: Users, color: "text-green-500" },
@@ -101,7 +45,7 @@ export default function AdminPage() {
                         <stat.icon className={`h-4 w-4 text-muted-foreground ${stat.color}`} />
                     </CardHeader>
                     <CardContent>
-                        <div className="text-2xl font-bold">{isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : stat.value}</div>
+                        <div className="text-2xl font-bold">{stat.value}</div>
                     </CardContent>
                 </Card>
             ))}
@@ -123,13 +67,7 @@ export default function AdminPage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {isLoadingPosts ? (
-                             <TableRow>
-                                <TableCell colSpan={4} className="text-center py-12">
-                                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-                                </TableCell>
-                            </TableRow>
-                        ) : unverifiedPosts && unverifiedPosts.map(post => (
+                        {unverifiedPosts && unverifiedPosts.map(post => (
                             <TableRow key={post.id}>
                                 <TableCell>
                                     <div className="font-medium">{post.title}</div>
@@ -144,7 +82,7 @@ export default function AdminPage() {
                                         <span>{allUsers?.find(u => u.id === post.reporterId)?.name || post.reporterId}</span>
                                     </div>
                                 </TableCell>
-                                <TableCell>{post.createdAt ? format(new Date((post.createdAt as any).seconds * 1000), "PPP") : 'N/A'}</TableCell>
+                                <TableCell>{post.createdAt ? format(new Date(post.createdAt.toString()), "PPP") : 'N/A'}</TableCell>
                                 <TableCell className="text-right">
                                     <div className="flex gap-2 justify-end">
                                         <Button variant="outline" size="sm" className="bg-green-100 text-green-800 hover:bg-green-200">
@@ -157,7 +95,7 @@ export default function AdminPage() {
                                 </TableCell>
                             </TableRow>
                         ))}
-                         {!isLoadingPosts && (!unverifiedPosts || unverifiedPosts.length === 0) && (
+                         {(!unverifiedPosts || unverifiedPosts.length === 0) && (
                             <TableRow>
                                 <TableCell colSpan={4} className="text-center py-12">
                                     No posts pending approval.

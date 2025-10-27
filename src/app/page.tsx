@@ -1,3 +1,4 @@
+
 import { Header } from "@/components/header";
 import { PostCard } from "@/components/post-card";
 import { Button } from "@/components/ui/button";
@@ -19,9 +20,10 @@ import {
 import { getPosts } from "@/lib/data";
 import { Search, SlidersHorizontal } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 export default async function Home() {
-  const posts = await getPosts();
+  const posts = await getPosts({ limit: 8 });
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -40,9 +42,9 @@ export default async function Home() {
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
-                  <Button size="lg">Report a Lost Item</Button>
-                  <Button size="lg" variant="secondary">
-                    I Found Something
+                  <Button size="lg" asChild><Link href="/posts/new">Report a Lost Item</Link></Button>
+                  <Button size="lg" variant="secondary" asChild>
+                    <Link href="/posts/new">I Found Something</Link>
                   </Button>
                 </div>
               </div>
