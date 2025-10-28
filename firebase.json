@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "us-central1",
+    "rules": "git add firestore.rules firestore.indexes.json",
+    "indexes": "firestore.indexes.json"
+  }
+}

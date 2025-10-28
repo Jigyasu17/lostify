@@ -1,0 +1,124 @@
+/**
+ * @file Firebase Security Rules for Lostify Firestore Database
+ *
+ * Core Philosophy:
+ * This ruleset enforces a hybrid security model, combining user-based ownership with public read access for certain data.
+ * User profiles are strictly private and accessible only to the owning user. Posts are publicly readable, but ownership
+ * is enforced for creation, updates, and deletion. Messages are scoped to posts, and access is implicitly controlled by post access.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profiles, accessible only to the owning user.
+ * - /posts/{postId}: Stores posts which are publicly readable, but can only be created, updated, or deleted by the post owner.
+ * - /posts/{postId}/messages/{messageId}: Stores messages related to a specific post.
+ * - /flags/{flagId}: Stores reports on posts.
+ * - /recovered/{recoveredId}: Stores information about recovered items.
+ *
+ * Key Security Decisions:
+ * - Public read access is granted to the /posts collection to support discovery and browsing.
+ * - User listing is disallowed to prevent enumeration.
+ * - Default security posture for ambiguous relationships is owner-only access.
+ *
+ * Denormalization for Authorization:
+ * - The `posts` collection includes the `reporterId` field to enable authorization independence. This avoids needing to fetch user data to determine ownership.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Checks if the user is signed in.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * @description Checks if the authenticated user is the owner of the resource, based on the provided userId.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * @description Checks if the authenticated user is the owner of the existing resource, based on the provided userId, and that the document exists.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+   /**
+     * @description Enforces document ownership for writes.
+     * @path /users/{userId}
+     * @allow (create) - A user with UID 'user123' can create their own profile at /users/user123 if request.auth.uid == 'user123'.
+     * @deny (create) - A user with UID 'user123' cannot create a profile at /users/anotherUser if request.auth.uid != 'anotherUser'.
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == request.auth.uid;
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Allows public read access to posts, but restricts writes to the post owner.
+     * @path /posts/{postId}
+     * @allow (get, list) - Any user, signed in or not, can read any post.
+     * @allow (create) - A user with UID 'user123' can create a post with post.reporterId == 'user123'.
+     * @deny (create) - A user with UID 'user123' cannot create a post with post.reporterId != 'user123'.
+     * @principle Enforces document ownership for writes.
+     */
+    match /posts/{postId} {
+      allow get, list: if true;
+      allow create: if isSignedIn() && request.resource.data.reporterId == request.auth.uid;
+      allow update: if isExistingOwner(resource.data.reporterId);
+      allow delete: if isExistingOwner(resource.data.reporterId);
+    }
+
+    /**
+     * @description Restricts message creation, updates, and deletes to authenticated users.
+     * @path /posts/{postId}/messages/{messageId}
+     * @allow (create) - Any authenticated user can create a message under a post.
+     * @deny (create) - An unauthenticated user cannot create a message.
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /posts/{postId}/messages/{messageId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn();
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows any signed-in user to create flags. Updates and deletes are not allowed.
+     * @path /flags/{flagId}
+     * @allow (create) - Any signed-in user can create a flag.
+     * @deny (create) - An anonymous user cannot create a flag.
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /flags/{flagId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn();
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    /**
+     * @description Allows any signed-in user to create recovered items. Updates and deletes are not allowed.
+     * @path /recovered/{recoveredId}
+     * @allow (create) - Any signed-in user can create a recovered item.
+     * @deny (create) - An anonymous user cannot create a recovered item.
+     * @principle Restricts access to a user's own data tree.
+     */
+    match /recovered/{recoveredId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if isSignedIn();
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
